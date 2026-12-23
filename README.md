@@ -143,8 +143,10 @@ that the image must be mounted as DwarFS. The sidecar is compressed with zstd
 level 22.
 
 The sidecar makes SquashFS-only thumbnailers and desktop-integration tools work
-without understanding DwarFS. The stub `AppRun` does not launch the application;
-the real payload is the following DwarFS image.
+without understanding DwarFS. If `APPIMAGE` is set to an executable path (for
+example by a sandbox), the stub `AppRun` runs `exec "$APPIMAGE" "$@"`;
+otherwise it explains that the image must be mounted as DwarFS and exits 1.
+The real payload is the following DwarFS image.
 
 The sidecar is zero-padded to a constant size. This keeps the DwarFS payload at
 a stable offset across releases, which is what preserves zsync delta-update

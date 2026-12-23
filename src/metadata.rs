@@ -31,7 +31,12 @@ pub const SIDECAR_SLOT_BYTES: usize = 128 * 1024;
 
 /// Stub `AppRun` for tools that mount or extract the metadata image instead of
 /// using uruntime. It must never be mistaken for the real DwarFS payload.
+/// When a sandbox runs it with `APPIMAGE` pointing at an executable path, the
+/// stub executes that binary directly (normally the real AppImage runtime).
 const DUMMY_APPRUN: &[u8] = b"#!/bin/sh\n\
+if [ -x \"$APPIMAGE\" ]; then\n\
+    exec \"$APPIMAGE\" \"$@\"\n\
+fi\n\
 >&2 echo 'This is not the real AppImage payload, this is a DwarFS AppImage, please use dwarfs to mount it instead'\n\
 exit 1\n";
 
@@ -171,6 +176,43 @@ mod tests {
             .find(|node| node.fullpath == Path::new("/AppRun"))
             .unwrap();
         assert_eq!(apprun.header.permissions, 0o755);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn apprun_stub_execs_appimage_or_warns() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::process::Command;
+
+        let dir = temp_dir("apprun");
+        let apprun = dir.join("AppRun");
+        std::fs::write(&apprun, DUMMY_APPRUN).unwrap();
+        std::fs::set_permissions(&apprun, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let fake_appimage = dir.join("fake-appimage-binary");
+        std::fs::write(
+            &fake_appimage,
+            "#!/bin/sh\nprintf 'executed:%s\\n' \"$1\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_appimage, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let output = Command::new(&apprun)
+            .arg("hello")
+            .env("APPIMAGE", &fake_appimage)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"executed:hello\n");
+
+        let output = Command::new(&apprun).env_remove("APPIMAGE").output().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("This is not the real AppImage payload"),
+            "{stderr}"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
