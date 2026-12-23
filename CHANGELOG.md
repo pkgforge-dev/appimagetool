@@ -1,4 +1,6 @@
 
+## [0.7.2](https://github.com/pkgforge-dev/appimagetool/compare/0.7.1...0.7.2) - 2026-12-23
+
 ## [0.7.1](https://github.com/pkgforge-dev/appimagetool/compare/0.7.0...0.7.1) - 2026-11-21
 
 ### 🐛 Bug Fixes
